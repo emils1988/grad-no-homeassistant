@@ -62,15 +62,18 @@ Filter und Abfrageintervall (mindestens 30 Sekunden, Standard 60) lassen sich sp
 ## Die Karte
 
 Die Karte wird mit der Integration mitgeliefert, du musst sie nicht extra installieren.
-Im Dashboard **Karte hinzufügen → „Grad no! Abfahrtstafel“** wählen. Alle Einstellungen gehen auch im visuellen Editor.
+Im Dashboard **Karte hinzufügen → „Grad no! Abfahrtstafel“** wählen. Eine neue Karte zeigt automatisch **alle**
+Grad-no!-Haltestellen, auch solche, die du später anlegst. Alle Einstellungen gehen im visuellen Editor, ganz ohne YAML.
 
 ```yaml
 type: custom:grad-no-card
-entities:
-  - sensor.villach_hbf_nachste_abfahrt
-  - sensor.praterstern_nachste_abfahrt
+all_stops: true      # alle Haltestellen, oder stattdessen eine Auswahl:
+# entities:
+#   - sensor.villach_hbf_nachste_abfahrt
+#   - sensor.praterstern_nachste_abfahrt
 theme: auto          # auto | standard | oebb | wl
 rows: 8
+tabs: true           # Reiter mit den Namen der Haltestellen
 auto_rotate: 30      # Sekunden, 0 = aus
 show_platform: true
 show_clock: true
@@ -78,16 +81,18 @@ show_clock: true
 
 | Option | Standard | Bedeutung |
 |---|---|---|
-| `entities` | – | ein oder mehrere Grad-no!-Sensoren |
+| `all_stops` | `false` (neue Karten: `true`) | alle Grad-no!-Haltestellen anzeigen, alphabetisch |
+| `entities` | – | stattdessen eine Auswahl von Grad-no!-Sensoren, in dieser Reihenfolge |
 | `title` | Name der Haltestelle | eigener Titel |
 | `theme` | `auto` | `auto` = ÖBB-Blau für Scotty, Schwarz/Grau für Wiener Linien |
 | `rows` | 8 | Anzahl der Zeilen |
+| `tabs` | `true` | Reiter mit den Haltestellennamen (sonst Punkte neben der Uhr) |
 | `auto_rotate` | 0 | bei mehreren Haltestellen alle x Sekunden weiterschalten |
 | `show_platform` | `true` | Gleis/Steig anzeigen |
 | `show_clock` | `true` | Uhr in der Kopfzeile |
 
-Bedienung wie an der Anzeige: **Tipp auf die Kopfzeile** wechselt zur nächsten Haltestelle
-(bei nur einer Haltestelle öffnet sich der Sensor). **Tipp auf einen Fernverkehrszug** (RJ, RJX, IC, EC, NJ …) zeigt die Wagenreihung
+Bei mehreren Haltestellen wechselst du per **Reiter**, durch **Wischen** nach links oder rechts oder wie an der Anzeige
+mit einem **Tipp auf die Kopfzeile** (bei nur einer Haltestelle öffnet sich dort der Sensor). **Tipp auf einen Fernverkehrszug** (RJ, RJX, IC, EC, NJ …) zeigt die Wagenreihung
 mit 1. Klasse, Speisewagen, Fahrrad- und Rollstuhlplätzen und, wenn verfügbar, der Auslastung.
 
 <p align="center"><img src="docs/wagenreihung.png" width="420" alt="Wagenreihung eines Railjet"></p>

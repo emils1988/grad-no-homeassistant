@@ -6,7 +6,7 @@
  * (Themes Standard, ÖBB, Wiener Linien). Tipp auf einen Fernverkehrszug zeigt die Wagenreihung.
  */
 
-const CARD_VERSION = "0.1.0";
+const CARD_VERSION = "0.2.0";
 
 const THEMES = {
   standard: { bg: "#000000", alt: "#0e0f14", header: "#161822", text: "#ffffff", accent: "#ffb000", sub: "#8c8c96" },
@@ -25,6 +25,7 @@ const TEXT = {
     now: "jetzt",
     cancelled: "fällt aus",
     none: "Keine Abfahrten",
+    nostops: "Noch keine Haltestelle eingerichtet",
     unavailable: "Keine Verbindung zur Fahrplanauskunft",
     missing: "Sensor nicht gefunden",
     platform: "Gleis",
@@ -46,6 +47,7 @@ const TEXT = {
     now: "now",
     cancelled: "cancelled",
     none: "No departures",
+    nostops: "No stop set up yet",
     unavailable: "No connection to the timetable service",
     missing: "Sensor not found",
     platform: "Platform",
@@ -89,18 +91,37 @@ class GradNoCard extends HTMLElement {
     this._lastKey = "";
   }
 
-  static getStubConfig(hass) {
-    const ent = Object.keys(hass?.states || {}).find((e) => {
-      const a = hass.states[e].attributes || {};
-      return e.startsWith("sensor.") && Array.isArray(a.departures) && "provider" in a;
-    });
-    return { entities: ent ? [ent] : [] };
+  // alle Grad-no!-Sensoren, alphabetisch nach Name
+  static allStops(hass) {
+    const reg = hass?.entities || {};
+    const states = hass?.states || {};
+    return Object.keys(states)
+      .filter((e) => {
+        if (!e.startsWith("sensor.")) return false;
+        if (reg[e]?.platform) return reg[e].platform === "grad_no";
+        const a = states[e].attributes || {};
+        return Array.isArray(a.departures) && "provider" in a;
+      })
+      .sort((x, y) => GradNoCard.stopName(hass, x).localeCompare(GradNoCard.stopName(hass, y), "de"));
+  }
+
+  // Name der Haltestelle = Gerätename (vom Benutzer umbenannt hat Vorrang), sonst Anzeigename des Sensors
+  static stopName(hass, entityId) {
+    const dev = hass.entities?.[entityId]?.device_id;
+    const d = dev && hass.devices?.[dev];
+    return (d && (d.name_by_user || d.name)) || hass.states?.[entityId]?.attributes?.friendly_name || entityId;
+  }
+
+  static getStubConfig() {
+    // neue Karten zeigen automatisch alle Haltestellen, auch später angelegte
+    return { all_stops: true, tabs: true, theme: "auto", rows: 8, auto_rotate: 0, show_platform: true, show_clock: true };
   }
 
   static getConfigForm() {
     return {
       schema: [
-        { name: "entities", required: true, selector: { entity: { multiple: true, filter: { integration: "grad_no", domain: "sensor" } } } },
+        { name: "all_stops", default: false, selector: { boolean: {} } },
+        { name: "entities", selector: { entity: { multiple: true, filter: { integration: "grad_no", domain: "sensor" } } } },
         { name: "title", selector: { text: {} } },
         {
           type: "grid",
@@ -108,6 +129,7 @@ class GradNoCard extends HTMLElement {
           schema: [
             {
               name: "theme",
+              default: "auto",
               selector: {
                 select: {
                   mode: "dropdown",
@@ -120,16 +142,19 @@ class GradNoCard extends HTMLElement {
                 },
               },
             },
-            { name: "rows", selector: { number: { min: 1, max: 20, mode: "box" } } },
-            { name: "auto_rotate", selector: { number: { min: 0, max: 600, step: 5, mode: "box", unit_of_measurement: "s" } } },
-            { name: "show_platform", selector: { boolean: {} } },
-            { name: "show_clock", selector: { boolean: {} } },
+            { name: "rows", default: 8, selector: { number: { min: 1, max: 20, mode: "box" } } },
+            { name: "auto_rotate", default: 0, selector: { number: { min: 0, max: 600, step: 5, mode: "box", unit_of_measurement: "s" } } },
+            { name: "show_platform", default: true, selector: { boolean: {} } },
+            { name: "show_clock", default: true, selector: { boolean: {} } },
+            { name: "tabs", default: true, selector: { boolean: {} } },
           ],
         },
       ],
       computeLabel: (s) =>
         ({
-          entities: "Haltestellen / Stops",
+          all_stops: "Alle Haltestellen anzeigen / Show all stops",
+          entities: "Haltestellen (wenn nicht alle) / Stops (if not all)",
+          tabs: "Reiter mit Haltestellen / Stop tabs",
           title: "Titel / Title",
           theme: "Design / Theme",
           rows: "Zeilen / Rows",
@@ -142,17 +167,19 @@ class GradNoCard extends HTMLElement {
 
   setConfig(config) {
     const entities = config.entities || (config.entity ? [config.entity] : []);
-    if (!entities.length) throw new Error("Bitte mindestens eine Haltestelle (entities) angeben");
+    if (!entities.length && !config.all_stops) {
+      throw new Error("Bitte Haltestellen (entities) angeben oder all_stops: true setzen");
+    }
     this._config = {
       theme: "auto",
       rows: 8,
       show_platform: true,
       show_clock: true,
       auto_rotate: 0,
+      tabs: true,
       ...config,
       entities: entities.map((e) => (typeof e === "string" ? e : e.entity)),
     };
-    this._index = Math.min(this._index, this._config.entities.length - 1);
     this._lastKey = "";
     this._setupRotation();
     this._render();
@@ -160,12 +187,22 @@ class GradNoCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
+    const list = this._list();
     const st = hass.states[this._entity()];
-    const key = st ? st.last_updated + st.state : "x";
+    const key = list.join(",") + "|" + (st ? st.last_updated + st.state : "x");
     if (key !== this._lastKey) {
       this._lastKey = key;
       this._render();
     }
+  }
+
+  // angezeigte Haltestellen: alle Grad-no!-Sensoren oder die ausgewählten
+  _list() {
+    if (this._config.all_stops && this._hass) {
+      const all = GradNoCard.allStops(this._hass);
+      if (all.length) return all;
+    }
+    return this._config.entities;
   }
 
   getCardSize() {
@@ -189,9 +226,9 @@ class GradNoCard extends HTMLElement {
   _setupRotation() {
     clearInterval(this._rot);
     const sec = Number(this._config?.auto_rotate || 0);
-    if (sec > 0 && this._config.entities.length > 1 && this.isConnected) {
+    if (sec > 0 && this.isConnected) {
       this._rot = setInterval(() => {
-        if (!this._formation) this._switch(1);
+        if (!this._formation && this._list().length > 1) this._switch(1);
       }, Math.max(5, sec) * 1000);
     }
   }
@@ -202,12 +239,27 @@ class GradNoCard extends HTMLElement {
   }
 
   _entity() {
-    return this._config.entities[this._index] || this._config.entities[0];
+    const list = this._list();
+    // über die Entity merken, nicht über die Position: neue Haltestellen verschieben sonst die Auswahl
+    if (this._current && list.includes(this._current)) return this._current;
+    this._current = list[0];
+    return this._current;
   }
 
   _switch(step) {
-    const n = this._config.entities.length;
-    this._index = (this._index + step + n) % n;
+    const list = this._list();
+    if (list.length < 2) return;
+    const i = Math.max(0, list.indexOf(this._entity()));
+    this._current = list[(i + step + list.length) % list.length];
+    this._anim = step > 0 ? "next" : "prev";
+    this._render();
+  }
+
+  _select(i) {
+    const list = this._list();
+    if (!list[i] || list[i] === this._entity()) return;
+    this._anim = i > list.indexOf(this._entity()) ? "next" : "prev";
+    this._current = list[i];
     this._render();
   }
 
@@ -226,7 +278,11 @@ class GradNoCard extends HTMLElement {
     const th = this._theme(stateObj);
     const a = stateObj?.attributes || {};
     const now = Date.now();
-    const name = this._config.title || this._friendlyStop(stateObj) || a.station || this._entity();
+    const list = this._list();
+    const cur = this._entity();
+    const multi = list.length > 1;
+    const showTabs = multi && this._config.tabs !== false;
+    const name = this._config.title || this._friendlyStop(cur) || a.station || cur || "";
     let clock;
     try {
       clock = new Date().toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit", timeZone: this._hass.config?.time_zone || undefined });
@@ -235,7 +291,9 @@ class GradNoCard extends HTMLElement {
     }
 
     let body = "";
-    if (!stateObj) {
+    if (!cur) {
+      body = `<div class="msg">${this._t("nostops")}</div>`;
+    } else if (!stateObj) {
       body = `<div class="msg err">${this._t("missing")}: ${esc(this._entity())}</div>`;
     } else if (stateObj.state === "unavailable") {
       body = `<div class="msg err">${this._t("unavailable")}</div>`;
@@ -249,30 +307,76 @@ class GradNoCard extends HTMLElement {
     }
 
     const dots =
-      this._config.entities.length > 1
-        ? `<div class="dots">${this._config.entities.map((_, i) => `<span class="${i === this._index ? "on" : ""}"></span>`).join("")}</div>`
+      multi && !showTabs
+        ? `<div class="dots">${list.map((e) => `<span class="${e === cur ? "on" : ""}"></span>`).join("")}</div>`
         : "";
+    const tabs = showTabs
+      ? `<div class="tabs" id="tabs">${list
+          .map((e, i) => `<button class="tab ${e === cur ? "on" : ""}" data-i="${i}">${esc(this._friendlyStop(e) || e)}</button>`)
+          .join("")}</div>`
+      : "";
+    const anim = this._anim ? `anim-${this._anim}` : "";
+    this._anim = null;
 
     this.shadowRoot.innerHTML = `
       <style>${this._css(th)}</style>
       <ha-card>
-        <div class="header" id="header" title="${esc(this._entity())}">
+        <div class="header" id="header" title="${esc(cur)}">
           <div class="name">${esc(name)}</div>
           ${dots}
           ${this._config.show_clock ? `<div class="clock">${clock}</div>` : ""}
         </div>
-        <div class="rows">${body}</div>
+        ${tabs}
+        <div class="rows ${anim}" id="rows">${body}</div>
         ${a.attribution ? `<div class="attr">${esc(a.attribution)}</div>` : ""}
         ${this._formation ? this._formationView(th) : ""}
       </ha-card>`;
 
     this.shadowRoot.getElementById("header").addEventListener("click", () => {
-      if (this._config.entities.length > 1) this._switch(1);
+      if (multi) this._switch(1);
       else this._moreInfo();
     });
-    this.shadowRoot.querySelectorAll(".row[data-train]").forEach((el) =>
-      el.addEventListener("click", () => this._openFormation(el.dataset))
+    this.shadowRoot.querySelectorAll(".tab").forEach((el) =>
+      el.addEventListener("click", () => this._select(Number(el.dataset.i)))
     );
+    // aktiven Reiter sichtbar machen – nur die Reiterleiste scrollen, nicht die ganze Seite
+    const tabsEl = this.shadowRoot.getElementById("tabs");
+    const activeTab = this.shadowRoot.querySelector(".tab.on");
+    if (tabsEl && activeTab) {
+      tabsEl.scrollLeft = (this._tabScroll || 0);
+      const l = activeTab.offsetLeft, rgt = l + activeTab.offsetWidth;
+      if (l < tabsEl.scrollLeft || rgt > tabsEl.scrollLeft + tabsEl.clientWidth) {
+        tabsEl.scrollLeft = l - (tabsEl.clientWidth - activeTab.offsetWidth) / 2;
+      }
+      tabsEl.addEventListener("scroll", () => (this._tabScroll = tabsEl.scrollLeft), { passive: true });
+      this._tabScroll = tabsEl.scrollLeft;
+    }
+    this.shadowRoot.querySelectorAll(".row[data-train]").forEach((el) =>
+      el.addEventListener("click", () => {
+        if (this._swiped) return;
+        this._openFormation(el.dataset);
+      })
+    );
+    // Wischen nach links/rechts wechselt die Haltestelle
+    const rows = this.shadowRoot.getElementById("rows");
+    if (multi && rows && !this._formation) {
+      rows.addEventListener("pointerdown", (e) => {
+        this._swipe = { x: e.clientX, y: e.clientY };
+        this._swiped = false;
+      });
+      rows.addEventListener("pointerup", (e) => {
+        if (!this._swipe) return;
+        const dx = e.clientX - this._swipe.x;
+        const dy = e.clientY - this._swipe.y;
+        this._swipe = null;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          this._swiped = true;
+          setTimeout(() => (this._swiped = false), 300);
+          this._switch(dx < 0 ? 1 : -1);
+        }
+      });
+      rows.addEventListener("pointercancel", () => (this._swipe = null));
+    }
     const close = this.shadowRoot.getElementById("close");
     if (close) close.addEventListener("click", () => {
       this._formation = null;
@@ -280,12 +384,8 @@ class GradNoCard extends HTMLElement {
     });
   }
 
-  _friendlyStop(stateObj) {
-    // Gerätename = Name der Haltestelle; der Sensor heißt "<Gerät> Nächste Abfahrt"
-    const fn = stateObj?.attributes?.friendly_name || "";
-    const dev = this._hass.entities?.[this._entity()]?.device_id;
-    const devName = dev && this._hass.devices?.[dev] ? this._hass.devices[dev].name_by_user || this._hass.devices[dev].name : "";
-    return devName || fn;
+  _friendlyStop(entityId) {
+    return entityId ? GradNoCard.stopName(this._hass, entityId) : "";
   }
 
   _moreInfo() {
@@ -396,12 +496,22 @@ class GradNoCard extends HTMLElement {
         font-family: "Roboto Condensed", "Arial Narrow", Roboto, system-ui, sans-serif; border:none; }
       .header { display:flex; align-items:center; gap:10px; background:${th.header}; padding:10px 14px;
         border-bottom:2px solid ${th.accent}; cursor:pointer; }
+      .tabs + .rows { border-top:1px solid ${th.alt}; }
       .name { flex:1; font-size:1.35em; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .clock { font-size:1.35em; font-weight:600; color:${th.accent}; font-variant-numeric:tabular-nums; }
       .dots { display:flex; gap:5px; }
       .dots span { width:7px; height:7px; border-radius:50%; border:1px solid ${th.sub}; }
       .dots span.on { background:${th.accent}; border-color:${th.accent}; }
-      .rows { padding:2px 0; }
+      .rows { padding:2px 0; touch-action:pan-y; user-select:none; -webkit-user-select:none; }
+      .anim-next { animation: in-next .22s ease-out; }
+      .anim-prev { animation: in-prev .22s ease-out; }
+      @keyframes in-next { from { transform:translateX(28px); opacity:.2; } to { transform:none; opacity:1; } }
+      @keyframes in-prev { from { transform:translateX(-28px); opacity:.2; } to { transform:none; opacity:1; } }
+      .tabs { display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; background:${th.header}; padding:0 8px; }
+      .tabs::-webkit-scrollbar { display:none; }
+      .tab { flex:0 0 auto; max-width:12em; background:none; border:none; border-bottom:2px solid transparent; color:${th.sub};
+        font:inherit; font-size:.9em; padding:6px 8px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      .tab.on { color:${th.text}; border-bottom-color:${th.accent}; font-weight:600; }
       .row { display:grid; grid-template-columns: 3.1em 2.2em 4.8em 1fr auto 3.6em; align-items:center;
         gap:6px; padding:5px 12px; font-size:1.05em; min-height:1.8em; }
       .row.alt { background:${th.alt}; }

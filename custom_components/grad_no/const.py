@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "grad_no"
-VERSION: Final = "0.1.0"
+VERSION: Final = "0.2.0"
 
 CONF_PROVIDER: Final = "provider"
 CONF_STOP_ID: Final = "stop_id"
