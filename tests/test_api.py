@@ -186,3 +186,20 @@ def test_helpers() -> None:
     assert api.kind_from_line("U4") == api.KIND_METRO
     assert api.clean_text("<b>Wien&nbsp; Hbf</b>") == "Wien Hbf"
     assert api.short_dest("Wien Hbf (Bahnsteige 3-12)") == "Wien Hbf"
+
+
+# ---------------------------------------------------------------- Über Haltestelle
+
+
+def test_via_station() -> None:
+    now = datetime(2026, 12, 18, 9, 0, tzinfo=api.TZ)
+    st = stop("1232120", direction="Wien")
+    plain = scotty(st, "scotty_tullnerfeld_plain.txt", now)
+    assert [d.line for d in plain.departures] == ["S 40", "IC 545", "CJX 5", "IC 547"]  # RJ 256 fehlt
+    via = api.parse_scotty_board(api.decode_body(fixture("scotty_tullnerfeld_via.txt")), st, now, check_direction=False)
+    assert "RJ 256" in [d.line for d in via.departures]
+    merged = api.merge_boards(plain, via)
+    assert [d.line for d in merged.departures] == ["S 40", "IC 545", "CJX 5", "IC 547", "RJ 256", "IC 549"]
+    assert merged.departures[4].destination == "Praha hl.n." and merged.station == "Tullnerfeld Bahnhof"
+    assert "dirInput=001191201&" in api.scotty_board_url(stop("1232120"), "001191201")
+    assert "dirInput=&" in api.scotty_board_url(stop("1232120"))

@@ -80,6 +80,8 @@ class StopConfig:
     name: str = ""
     products: str = FILTER_ALL  # nur Scotty
     direction: str = ""  # Zielfilter, Komma-getrennt ("Villach, Spittal")
+    via_id: str = ""  # nur Scotty: auch/nur Fahrten, die über diese Haltestelle fahren
+    via_name: str = ""
     lines: str = ""  # Linienfilter, Komma-getrennt ("S1, REX 7, 5110")
     walk_min: int = 0  # Gehzeit: Abfahrten, die früher abfahren, ausblenden
     ahead_min: int = 60  # Vorschau: nur Abfahrten in den nächsten x Minuten
@@ -290,7 +292,9 @@ def _parse_scotty_dt(da: str, hm: str) -> datetime | None:
         return None
 
 
-def parse_scotty_board(text: str, stop: StopConfig, now: datetime) -> Board:
+def parse_scotty_board(text: str, stop: StopConfig, now: datetime, check_direction: bool = True) -> Board:
+    """Scotty-Tafel auswerten. check_direction=False für die Abfrage „über Haltestelle“:
+    dort fahren alle Fahrten über die gewählte Haltestelle, das Ziel ist egal."""
     data = _scotty_json(text)
     board = Board(station=clean_text(data.get("stationName")) or stop.name)
     seen: set[str] = set()
@@ -310,7 +314,7 @@ def parse_scotty_board(text: str, stop: StopConfig, now: datetime) -> Board:
         kind = kind_from_line(line)
         if not product_matches(kind, stop.products):
             continue
-        if not direction_matches(dest, stop.direction) or not line_matches(line, stop.lines):
+        if (check_direction and not direction_matches(dest, stop.direction)) or not line_matches(line, stop.lines):
             continue
 
         ti = str(j.get("ti") or "")
@@ -368,14 +372,30 @@ def parse_scotty_board(text: str, stop: StopConfig, now: datetime) -> Board:
     return board
 
 
-def scotty_board_url(stop: StopConfig) -> str:
+def scotty_board_url(stop: StopConfig, via: str = "") -> str:
+    """URL der Abfahrtstafel. via = Haltestellen-ID: Scotty liefert dann nur Fahrten, die danach dort halten."""
     filtered = bool(stop.direction or stop.lines or stop.walk_min)
     return (
-        f"{BOARD_URL}?L=vs_scotty.vs_liveticker&evaId={quote(stop.stop_id)}&boardType=dep"
+        f"{BOARD_URL}?L=vs_scotty.vs_liveticker&evaId={quote(stop.stop_id)}&dirInput={quote(via)}&boardType=dep"
         f"&productsFilter={PRODUCTS_FILTER.get(stop.products, PRODUCTS_FILTER[FILTER_ALL])}"
-        "&dirInput=&tickerID=dep&start=yes&eqstops=false&outputMode=tickerDataOnly"
-        f"&maxJourneys={60 if filtered else 30}"
+        "&tickerID=dep&start=yes&eqstops=false&outputMode=tickerDataOnly"
+        f"&maxJourneys={30 if via else (60 if filtered else 30)}"
     )
+
+
+def merge_boards(first: Board, second: Board) -> Board:
+    """Zwei Scotty-Tafeln zusammenführen (Richtung ODER über Haltestelle): doppelte Fahrten weg,
+    nach geplanter Abfahrt sortiert wie bei Scotty selbst."""
+    seen: set[tuple[str, str, str]] = set()
+    deps: list[Departure] = []
+    for d in first.departures + second.departures:
+        key = (d.date, d.time, d.line)
+        if key in seen:
+            continue
+        seen.add(key)
+        deps.append(d)
+    deps.sort(key=lambda d: (d.date, d.time))
+    return Board(station=first.station or second.station, departures=deps[:MAX_DEPARTURES])
 
 
 # ---------------------------------------------------------------- Wiener Linien: Abfahrtsmonitor
@@ -628,10 +648,19 @@ class GradNoClient:
             except ValueError as err:
                 raise GradNoError("Antwort nicht lesbar") from err
             return parse_wl_monitor(data, stop, now)
-        status, body = await self._get(scotty_board_url(stop))
-        if status != 200:
-            raise GradNoError(f"HTTP-Fehler {status}")
-        return parse_scotty_board(decode_body(body), stop, now)
+        async def board(via: str, check_direction: bool) -> Board:
+            status, body = await self._get(scotty_board_url(stop, via))
+            if status != 200:
+                raise GradNoError(f"HTTP-Fehler {status}")
+            return parse_scotty_board(decode_body(body), stop, now, check_direction)
+
+        if not stop.via_id:
+            return await board("", True)
+        if not stop.direction:
+            return await board(stop.via_id, False)  # nur „über Haltestelle“: eine Abfrage
+        # Richtung ODER über Haltestelle: beide Abfragen zusammenführen
+        plain, via = await asyncio.gather(board("", True), board(stop.via_id, False))
+        return merge_boards(plain, via)
 
     async def search(self, provider: str, query: str) -> list[dict[str, str]]:
         query = query.strip()

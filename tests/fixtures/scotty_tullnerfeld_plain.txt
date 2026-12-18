@@ -1,0 +1,20 @@
+journeysObj = {
+"headTexts":["Zeit","Fahrt","Nach","Steig","Abfahrten","Aktuell","Ankunft"],
+"stationName":"Tullnerfeld Bahnhof",
+"stationEvaId":"1232120",
+"boardType":"dep",
+"imgPath":"/hafas-res/img/",
+"iconProductsSubPath":"vs_oebb/",
+"rtInfo":true,
+"journey":[
+{"id":"412361810","ti":"09:24","da":"18.12.2026","pr":"S 40","st":"Wien Franz-Josefs-Bahnhof","lastStop":"Wien Franz-Josefs-Bahnhof","ati":"","tr":"4","trChg":false,"rt":{"status":null,"dlm":"3","dlt":"09:27","dld":"18.12.2026"},"rta":false}   
+,{"id":"455886812","ti":"09:25","da":"18.12.2026","pr":"Bus 410","st":"Tulln/Donau Schubertpark","lastStop":"Tulln/Donau Schubertpark","ati":"","tr":"Z","trChg":false,"rt":false,"rta":false}   
+,{"id":"411876810","ti":"09:40","da":"18.12.2026","pr":"CJX 5","st":"Amstetten","lastStop":"Amstetten N&#214; Bahnhof","ati":"","tr":"3","trChg":false,"rt":false,"rta":false}   
+,{"id":"417475810","ti":"09:43","da":"18.12.2026","pr":"IC 545","st":"Flughafen Wien","lastStop":"Flughafen Wien Bahnhof","ati":"","tr":"1","trChg":false,"rt":false,"rta":false}   
+,{"id":"412319811","ti":"09:48","da":"18.12.2026","pr":"S 40","st":"St.P&#246;lten Hbf","lastStop":"St.P&#246;lten Hbf","ati":"","tr":"4","trChg":false,"rt":false,"rta":false}   
+,{"id":"417462811","ti":"10:18","da":"18.12.2026","pr":"IC 548","st":"Salzburg Hbf","lastStop":"Salzburg Hbf","ati":"","tr":"3","trChg":false,"rt":false,"rta":false}   
+,{"id":"411876811","ti":"10:20","da":"18.12.2026","pr":"CJX 5","st":"Wien Westbahnhof","lastStop":"Wien Westbahnhof","ati":"","tr":"2","trChg":false,"rt":false,"rta":false}   
+,{"id":"417456811","ti":"10:43","da":"18.12.2026","pr":"IC 547","st":"Flughafen Wien","lastStop":"Flughafen Wien Bahnhof","ati":"","tr":"1","trChg":false,"rt":{"status":null,"dlm":"1","dlt":"10:44","dld":"18.12.2026"},"rta":false}   
+],
+"maxJ":11
+}

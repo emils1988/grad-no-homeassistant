@@ -22,7 +22,8 @@
           "lines": "Linien",
           "direction": "Richtung",
           "walk_min": "Gehzeit",
-          "ahead_min": "Vorschau"
+          "ahead_min": "Vorschau",
+          "via": "Über Haltestelle (nur ÖBB)"
         },
         "data_description": {
           "name": "Leer lassen, um den Namen der Haltestelle zu verwenden.",
@@ -30,13 +31,15 @@
           "lines": "Komma-getrennt, z. B. „S1, REX 7, 5110“. Leer = alle Linien.",
           "direction": "Komma-getrennt, Teil des Ziels, z. B. „Villach, Spittal“. Leer = alle Richtungen.",
           "walk_min": "Abfahrten, die du zu Fuß nicht mehr erreichst, werden ausgeblendet.",
-          "ahead_min": "Nur Abfahrten in den nächsten x Minuten zeigen (bis 24 h)."
+          "ahead_min": "Nur Abfahrten in den nächsten x Minuten zeigen (bis 24 h).",
+          "via": "Zeigt Züge, die über diese Haltestelle fahren, auch wenn ihr Ziel anders heißt, z. B. „Wien Meidling“. Mit Richtung kombiniert: Ziel passt ODER Zug fährt darüber. Leer = aus."
         }
       }
     },
     "error": {
       "cannot_connect": "Die Fahrplanauskunft ist gerade nicht erreichbar.",
-      "no_results": "Keine Haltestelle gefunden. Versuch einen anderen Suchbegriff."
+      "no_results": "Keine Haltestelle gefunden. Versuch einen anderen Suchbegriff.",
+      "via_not_found": "Diese Haltestelle wurde nicht gefunden. Versuch einen anderen Namen."
     }
   },
   "options": {
@@ -49,7 +52,8 @@
           "direction": "Richtung",
           "walk_min": "Gehzeit",
           "ahead_min": "Vorschau",
-          "scan_interval": "Abfrageintervall"
+          "scan_interval": "Abfrageintervall",
+          "via": "Über Haltestelle (nur ÖBB)"
         },
         "data_description": {
           "products": "Nur Züge oder nur Bus/Straßenbahn/U-Bahn anzeigen.",
@@ -57,9 +61,14 @@
           "direction": "Komma-getrennt, Teil des Ziels, z. B. „Villach, Spittal“. Leer = alle Richtungen.",
           "walk_min": "Abfahrten, die du zu Fuß nicht mehr erreichst, werden ausgeblendet.",
           "ahead_min": "Nur Abfahrten in den nächsten x Minuten zeigen (bis 24 h).",
-          "scan_interval": "Wie oft die Abfahrten geholt werden (mindestens 30 Sekunden, schont die Server)."
+          "scan_interval": "Wie oft die Abfahrten geholt werden (mindestens 30 Sekunden, schont die Server).",
+          "via": "Zeigt Züge, die über diese Haltestelle fahren, auch wenn ihr Ziel anders heißt, z. B. „Wien Meidling“. Mit Richtung kombiniert: Ziel passt ODER Zug fährt darüber. Leer = aus."
         }
       }
+    },
+    "error": {
+      "via_not_found": "Diese Haltestelle wurde nicht gefunden. Versuch einen anderen Namen.",
+      "cannot_connect": "Die Fahrplanauskunft ist gerade nicht erreichbar."
     }
   },
   "selector": {

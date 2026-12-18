@@ -56,6 +56,7 @@ Filter und Abfrageintervall (mindestens 30 Sekunden, Standard 60) lassen sich sp
 | Verkehrsmittel | Nur Züge | nur Züge bzw. nur Bus, Straßenbahn und U-Bahn |
 | Linien | `S1, REX 7, 5110` | nur diese Linien (ganze Linie oder Nummer) |
 | Richtung | `Villach, Spittal` | nur Abfahrten, deren Ziel einen dieser Begriffe enthält |
+| Über Haltestelle (nur ÖBB) | `Wien Meidling` | Züge, die über diese Haltestelle fahren, auch mit anderem Ziel (z. B. RJ nach Praha). Mit Richtung kombiniert: Ziel passt **oder** Zug fährt darüber |
 | Gehzeit | 5 min | Abfahrten in den nächsten 5 Minuten ausblenden |
 | Vorschau | 60 min | nur Abfahrten in den nächsten 60 Minuten (bis 1440) |
 

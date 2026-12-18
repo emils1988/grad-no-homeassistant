@@ -74,6 +74,18 @@ async def test_flow_scotty(hass: HomeAssistant, aioclient_mock) -> None:
     assert result["options"]["walk_min"] == 5 and result["options"]["products"] == "train"
 
 
+async def test_flow_via_not_found_then_ok(hass: HomeAssistant, aioclient_mock) -> None:
+    aioclient_mock.get(re.compile(r"ajax-getstop\.exe.*S=Nirgendwo"), content=b"SLs.sls={\"suggestions\":[]};")
+    aioclient_mock.get(SCOTTY_SEARCH, content=SEARCH_RESPONSE.encode("latin-1"))
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"provider": "scotty", "query": "Wien Hbf"})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"stop": "1290401", "via": "Nirgendwo"})
+    assert result["type"] is FlowResultType.FORM and result["errors"] == {"via": "via_not_found"}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"stop": "1290401", "via": "Wien Westbahnhof"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["options"]["via"] == "Wien Hbf (U)" and result["options"]["via_id"] == "1290401"  # erster Treffer
+
+
 async def test_flow_wl_search_and_no_results(hass: HomeAssistant, aioclient_mock) -> None:
     aioclient_mock.get(WL_STOPS, content=fx("wl_stops.csv"))
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
@@ -164,6 +176,36 @@ async def test_sensor_wl_and_unavailable(hass: HomeAssistant, aioclient_mock, no
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert hass.states.get("sensor.praterstern_next_departure").state == STATE_UNAVAILABLE
+
+
+async def test_sensor_via_station(hass: HomeAssistant, aioclient_mock, freezer) -> None:
+    freezer.move_to("2026-12-18T08:00:00+00:00")  # 09:00 Wien
+    aioclient_mock.get(re.compile(r"stboard\.exe.*dirInput=001191201"), content=fx("scotty_tullnerfeld_via.txt"))
+    aioclient_mock.get(re.compile(r"stboard\.exe.*dirInput=&"), content=fx("scotty_tullnerfeld_plain.txt"))
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Tullnerfeld",
+        data={"provider": "scotty", "stop_id": "1232120", "stop_name": "Tullnerfeld Bahnhof"},
+        options={"direction": "Wien", "via": "Meidling (Wien)", "via_id": "001191201", "ahead_min": 1440},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    lines = [d["line"] for d in hass.states.get("sensor.tullnerfeld_next_departure").attributes["departures"]]
+    assert lines == ["S 40", "IC 545", "CJX 5", "IC 547", "RJ 256", "IC 549"]
+
+    # Optionen: unveränderter Name -> keine neue Suche, ID bleibt; leer -> aus
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"direction": "", "via": "Meidling (Wien)", "ahead_min": 1440}
+    )
+    assert entry.options["via_id"] == "001191201"
+    await hass.async_block_till_done()
+    lines = [d["line"] for d in hass.states.get("sensor.tullnerfeld_next_departure").attributes["departures"]]
+    assert lines == ["IC 545", "IC 547", "RJ 256", "IC 549"]  # nur über Meidling
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"direction": "Wien", "ahead_min": 1440})
+    assert "via_id" not in entry.options
 
 
 # ---------------------------------------------------------------- Dienst Wagenreihung

@@ -22,7 +22,8 @@
           "lines": "Lines",
           "direction": "Direction",
           "walk_min": "Walking time",
-          "ahead_min": "Look-ahead"
+          "ahead_min": "Look-ahead",
+          "via": "Via stop (ÖBB only)"
         },
         "data_description": {
           "name": "Leave empty to use the name of the stop.",
@@ -30,13 +31,15 @@
           "lines": "Comma-separated, e.g. “S1, REX 7, 5110”. Empty = all lines.",
           "direction": "Comma-separated, part of the destination, e.g. “Villach, Spittal”. Empty = all directions.",
           "walk_min": "Departures you can no longer reach on foot are hidden.",
-          "ahead_min": "Only show departures within the next x minutes (up to 24 h)."
+          "ahead_min": "Only show departures within the next x minutes (up to 24 h).",
+          "via": "Shows trains that call at this stop, even if their destination has a different name, e.g. “Wien Meidling”. Combined with direction: destination matches OR the train calls there. Empty = off."
         }
       }
     },
     "error": {
       "cannot_connect": "The timetable service is not reachable right now.",
-      "no_results": "No stop found. Try a different search term."
+      "no_results": "No stop found. Try a different search term.",
+      "via_not_found": "This stop was not found. Try a different name."
     }
   },
   "options": {
@@ -49,7 +52,8 @@
           "direction": "Direction",
           "walk_min": "Walking time",
           "ahead_min": "Look-ahead",
-          "scan_interval": "Polling interval"
+          "scan_interval": "Polling interval",
+          "via": "Via stop (ÖBB only)"
         },
         "data_description": {
           "products": "Show only trains or only bus/tram/metro.",
@@ -57,9 +61,14 @@
           "direction": "Comma-separated, part of the destination, e.g. “Villach, Spittal”. Empty = all directions.",
           "walk_min": "Departures you can no longer reach on foot are hidden.",
           "ahead_min": "Only show departures within the next x minutes (up to 24 h).",
-          "scan_interval": "How often departures are fetched (at least 30 seconds to spare the servers)."
+          "scan_interval": "How often departures are fetched (at least 30 seconds to spare the servers).",
+          "via": "Shows trains that call at this stop, even if their destination has a different name, e.g. “Wien Meidling”. Combined with direction: destination matches OR the train calls there. Empty = off."
         }
       }
+    },
+    "error": {
+      "via_not_found": "This stop was not found. Try a different name.",
+      "cannot_connect": "The timetable service is not reachable right now."
     }
   },
   "selector": {
